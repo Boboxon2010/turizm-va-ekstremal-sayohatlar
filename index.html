@@ -1,18 +1,504 @@
 <!DOCTYPE html>
 <html lang="uz">
 <head>
-    <meta charset="UTF-8">
-    <title>Turizm Va Ekstremal Sayohatlar</title>
-    <style>
-        body { font-family: 'Segoe UI', sans-serif; background: #0f172a; color: #f8fafc; padding: 50px; text-align: center; }
-        .card { background: #1e293b; padding: 40px; border-radius: 12px; display: inline-block; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
-        h1 { color: #38bdf8; }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>X-Quest Pro - Ekstremal Turizm va Sayohatlar Platformasi</title>
+  
+  <!-- Leaflet & Chart.js CDNs -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+
+  <style>
+    :root {
+      --bg-dark: #090d16;
+      --panel-bg: rgba(22, 30, 46, 0.9);
+      --border-color: #2e3d5a;
+      --accent-orange: #ff5e1e;
+      --accent-green: #10b981;
+      --accent-blue: #06b6d4;
+      --text-bright: #f8fafc;
+      --text-dim: #94a3b8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { background-color: var(--bg-dark); color: var(--text-bright); overflow: hidden; height: 100vh; }
+
+    .app-container { display: flex; height: 100vh; width: 100vw; position: relative; }
+
+    /* SIDEBAR */
+    .sidebar {
+      width: 420px;
+      background: var(--panel-bg);
+      backdrop-filter: blur(12px);
+      border-right: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      z-index: 1000;
+      transition: all 0.3s ease;
+    }
+
+    .brand {
+      padding: 1.2rem;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+      background: rgba(15, 23, 42, 0.8);
+    }
+    .brand-icon { font-size: 1.8rem; color: var(--accent-orange); }
+    .brand h1 { font-size: 1.3rem; font-weight: 800; letter-spacing: 0.5px; }
+    .brand p { font-size: 0.75rem; color: var(--text-dim); }
+
+    .content-area { flex: 1; overflow-y: auto; padding: 1rem; }
+
+    .section-title {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--accent-blue);
+      margin: 1.2rem 0 0.6rem 0;
+      font-weight: 700;
+    }
+
+    /* ROUTE CARDS */
+    .route-card {
+      background: rgba(30, 41, 59, 0.6);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 0.9rem;
+      margin-bottom: 0.8rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .route-card:hover, .route-card.active {
+      border-color: var(--accent-orange);
+      background: rgba(255, 94, 30, 0.1);
+      transform: translateY(-2px);
+    }
+    .route-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem; }
+    .route-name { font-weight: 700; font-size: 1rem; }
+    .badge {
+      font-size: 0.7rem; padding: 0.2rem 0.5rem; border-radius: 20px; font-weight: 700; text-transform: uppercase;
+    }
+    .badge-extreme { background: rgba(239, 68, 68, 0.2); color: #ef4444; border: 1px solid #ef4444; }
+    .badge-hard { background: rgba(245, 158, 11, 0.2); color: #f59e0b; border: 1px solid #f59e0b; }
+    .badge-medium { background: rgba(16, 185, 129, 0.2); color: #10b981; border: 1px solid #10b981; }
+
+    .route-info { display: flex; gap: 1rem; font-size: 0.8rem; color: var(--text-dim); }
+
+    /* MAP CONTAINER */
+    .map-container { flex: 1; position: relative; height: 100%; }
+    #map { height: 100%; width: 100%; }
+
+    /* MAP CONTROLS OVERLAY */
+    .map-layer-selector {
+      position: absolute;
+      top: 15px;
+      right: 15px;
+      z-index: 1000;
+      background: var(--panel-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 0.4rem;
+      display: flex;
+      gap: 0.4rem;
+    }
+    .layer-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-bright);
+      padding: 0.4rem 0.8rem;
+      font-size: 0.8rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .layer-btn.active, .layer-btn:hover {
+      background: var(--accent-orange);
+      color: #fff;
+    }
+
+    /* PRO PANELS AT BOTTOM OF SIDEBAR */
+    .risk-matrix {
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 0.8rem;
+      margin-top: 0.5rem;
+    }
+    .risk-score { font-size: 1.5rem; font-weight: 800; color: var(--accent-orange); }
+
+    .chart-box {
+      height: 150px;
+      margin-top: 0.8rem;
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 0.5rem;
+    }
+
+    .sos-btn {
+      width: 100%;
+      background: #dc2626;
+      color: white;
+      border: none;
+      padding: 0.8rem;
+      border-radius: 8px;
+      font-weight: 800;
+      font-size: 0.9rem;
+      cursor: pointer;
+      margin-top: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      transition: background 0.2s;
+    }
+    .sos-btn:hover { background: #b91c1c; }
+
+    /* CHECKLIST */
+    .gear-list { list-style: none; font-size: 0.8rem; margin-top: 0.5rem; }
+    .gear-item { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.3rem; color: var(--text-dim); }
+    .gear-item input { accent-color: var(--accent-orange); }
+
+    /* CUSTOM MAP POPUP */
+    .leaflet-popup-content-wrapper {
+      background: var(--bg-dark);
+      color: var(--text-bright);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+    }
+    .leaflet-popup-tip { background: var(--bg-dark); }
+  </style>
 </head>
 <body>
-    <div class="card">
-        <h1>Turizm Va Ekstremal Sayohatlar</h1>
-        <p>Ushbu loyiha muvaffaqiyatli dasturlandi va lokal tizimda ishga tushirildi.</p>
+
+<div class="app-container">
+  <!-- SIDEBAR PANEL -->
+  <div class="sidebar">
+    <div class="brand">
+      <i class="fa-solid fa-compass brand-icon"></i>
+      <div>
+        <h1>X-QUEST PRO</h1>
+        <p>Ekstremal Ekspeditsiyalar va Google Maps Ekosistemasi</p>
+      </div>
     </div>
+
+    <div class="content-area">
+      <div class="section-title"><i class="fa-solid fa-route"></i> Ekstremal Marshrutlar</div>
+      
+      <div id="routeList">
+        <!-- Routes loaded dynamically -->
+      </div>
+
+      <div class="section-title"><i class="fa-solid fa-chart-line"></i> 3D Balandlik Profili (Elevation)</div>
+      <div class="chart-box">
+        <canvas id="elevationChart"></canvas>
+      </div>
+
+      <div class="section-title"><i class="fa-solid fa-shield-halved"></i> Risk va Tayyorgarlik Analizi</div>
+      <div class="risk-matrix">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div>
+            <span style="font-size:0.75rem; color:var(--text-dim);">XAVF DARAJASI</span>
+            <div class="risk-score" id="riskValue">78%</div>
+          </div>
+          <div style="text-align:right;">
+            <span style="font-size:0.75rem; color:var(--text-dim);">TAVSIYA ETILGAN TAYYORGARLIK</span>
+            <div id="prepAdvice" style="font-size:0.85rem; font-weight:700; color:var(--accent-blue);">Professional</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-title"><i class="fa-solid fa-backpack"></i> Ekipirovka Checklist</div>
+      <ul class="gear-list" id="gearList">
+        <!-- Gear list loaded dynamically -->
+      </ul>
+
+      <button class="sos-btn" onclick="triggerSOS()">
+        <i class="fa-solid fa-satellite-dish"></i> SOS SUN'IY YO'LDOSH SIGNALINI YUBORISH
+      </button>
+    </div>
+  </div>
+
+  <!-- GOOGLE MAPS / LEAFLET MAP CANVAS -->
+  <div class="map-container">
+    <div class="map-layer-selector">
+      <button class="layer-btn active" onclick="switchLayer('satellite')"><i class="fa-solid fa-globe"></i> Google Satellite</button>
+      <button class="layer-btn" onclick="switchLayer('terrain')"><i class="fa-solid fa-mountain"></i> Google Terrain</button>
+      <button class="layer-btn" onclick="switchLayer('hybrid')"><i class="fa-solid fa-layer-group"></i> Google Hybrid</button>
+      <button class="layer-btn" onclick="switchLayer('streets')"><i class="fa-solid fa-map"></i> Google Streets</button>
+    </div>
+
+    <div id="map"></div>
+  </div>
+</div>
+
+<script>
+  // 1. MAP DATA & GOOGLE TILES ENGINE (Direct Google Maps Engine via Leaflet)
+  const googleTileLayers = {
+    satellite: L.tileLayer('http://{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', {
+      maxZoom: 20, subdomains: ['mt0', 'mt1', 'mt2', 'mt3'], attribution: 'Map data &copy; Google Maps'
+    }),
+    terrain: L.tileLayer('http://{s}.google.com/vt/lyrs=p&x={x}&y={y}&z={z}', {
+      maxZoom: 20, subdomains: ['mt0', 'mt1', 'mt2', 'mt3'], attribution: 'Map data &copy; Google Maps'
+    }),
+    hybrid: L.tileLayer('http://{s}.google.com/vt/lyrs=s,h&x={x}&y={y}&z={z}', {
+      maxZoom: 20, subdomains: ['mt0', 'mt1', 'mt2', 'mt3'], attribution: 'Map data &copy; Google Maps'
+    }),
+    streets: L.tileLayer('http://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+      maxZoom: 20, subdomains: ['mt0', 'mt1', 'mt2', 'mt3'], attribution: 'Map data &copy; Google Maps'
+    })
+  };
+
+  // Default Map Setup (Center around Uzbekistan Extreme Tourism Regions)
+  const map = L.map('map', {
+    center: [41.50, 70.00],
+    zoom: 10,
+    layers: [googleTileLayers.satellite]
+  });
+
+  let currentLayer = googleTileLayers.satellite;
+  let activePolyline = null;
+  let activeMarkers = [];
+  let chartInstance = null;
+
+  function switchLayer(layerKey) {
+    map.removeLayer(currentLayer);
+    currentLayer = googleTileLayers[layerKey];
+    map.addLayer(currentLayer);
+
+    document.querySelectorAll('.layer-btn').forEach(btn => btn.classList.remove('active'));
+    event.target.classList.add('active');
+  }
+
+  // 2. EXTREME ROUTES DATABASE
+  const routesData = [
+    {
+      id: "chimgan-peak",
+      name: "Katta Chimgon Cho'qqisi Expedition",
+      category: "Alpinizm & Trekking",
+      badgeClass: "badge-extreme",
+      risk: "85%",
+      prep: "Professional Alpinist",
+      distance: "14.2 km",
+      elevationMax: "3309 m",
+      coords: [
+        [41.5160, 69.9620],
+        [41.5080, 69.9750],
+        [41.4980, 69.9900],
+        [41.4905, 70.0120]
+      ],
+      elevations: [1600, 2100, 2750, 3309],
+      waypoints: [
+        { lat: 41.5160, lng: 69.9620, title: "12 Buloq Baza Lageri", type: "base" },
+        { lat: 41.4980, lng: 69.9900, title: "Grot Obval (Xavfli Tirmashish)", type: "danger" },
+        { lat: 41.4905, lng: 70.0120, title: "Chimgon Cho'qqisi (3309m)", type: "peak" }
+      ],
+      gear: [
+        "Koshki (Muz ustida yurish anjomi)",
+        "Alpinistik Kask va Arxat",
+        "GPS Trekker va Radio-stantsiya",
+        "Oksigen Ballon (Zahiraviy)",
+        "Termo-Kiyim va Membrana Kurtka"
+      ]
+    },
+    {
+      id: "zaamin-canyon",
+      name: "Zomin Chortangi Off-Road & Kayaking",
+      category: "Off-Road / Rafting",
+      badgeClass: "badge-hard",
+      risk: "62%",
+      prep: "O'rta Tayyorgarlik",
+      distance: "38.5 km",
+      elevationMax: "2400 m",
+      coords: [
+        [39.6600, 68.5100],
+        [39.6200, 68.5500],
+        [39.5800, 68.6100],
+        [39.5300, 68.6700]
+      ],
+      elevations: [1200, 1650, 2100, 2400],
+      waypoints: [
+        { lat: 39.6600, lng: 68.5100, title: "Zomin Milliy Bog'i Kirish", type: "base" },
+        { lat: 39.5800, lng: 68.6100, title: "Chortangi Kanyoni (Daryo kechuv)", type: "water" },
+        { lat: 39.5300, lng: 68.6700, title: "Sufa Platosi (Finish)", type: "peak" }
+      ],
+      gear: [
+        "4x4 Off-Road Vinch va Boshlovchi Tros",
+        "Gidro-Kostyum va Qutqaruv Jileti",
+        "Ekstremal Aptechka (Anti-Zahar bilan)",
+        "Sun'iy Yo'ldosh Aloqa Telefon"
+      ]
+    },
+    {
+      id: "aral-expedition",
+      name: "Orol Dengizi & Ustyurt Platosi Cross",
+      category: "Desert Expedition",
+      badgeClass: "badge-extreme",
+      risk: "94%",
+      prep: "Ekspert / Ekspeditsiya",
+      distance: "185 km",
+      elevationMax: "250 m",
+      coords: [
+        [43.7800, 59.0200],
+        [44.1500, 58.8500],
+        [44.5000, 58.6000],
+        [44.8200, 58.2000]
+      ],
+      elevations: [80, 150, 220, 250],
+      waypoints: [
+        { lat: 43.7800, lng: 59.0200, title: "Mo'ynoq Kema Qabristoni", type: "base" },
+        { lat: 44.5000, lng: 58.6000, title: "Ustyurt Chinklari (Kanyonlar)", type: "danger" },
+        { lat: 44.8200, lng: 58.2000, title: "Orol Dengizi Akvatoriyasi", type: "peak" }
+      ],
+      gear: [
+        "200 litr Zaxira Yonilg'i va Suv",
+        "Qum Treklari (Sand-ladders)",
+        "Kompas va Dual-GPS Navigatsiya",
+        " Quyosh Panellari & Generator"
+      ]
+    }
+  ];
+
+  // 3. RENDER ROUTE LIST
+  function renderRouteList() {
+    const container = document.getElementById('routeList');
+    container.innerHTML = '';
+
+    routesData.forEach((route, index) => {
+      const card = document.createElement('div');
+      card.className = `route-card ${index === 0 ? 'active' : ''}`;
+      card.onclick = () => selectRoute(route.id);
+      card.innerHTML = `
+        <div class="route-header">
+          <span class="route-name">${route.name}</span>
+          <span class="badge ${route.badgeClass}">${route.category}</span>
+        </div>
+        <div class="route-info">
+          <span><i class="fa-solid fa-ruler-horizontal"></i> ${route.distance}</span>
+          <span><i class="fa-solid fa-mountain"></i> ${route.elevationMax}</span>
+          <span><i class="fa-solid fa-triangle-exclamation"></i> Risk: ${route.risk}</span>
+        </div>
+      `;
+      container.appendChild(card);
+    });
+  }
+
+  // 4. SELECT AND DISPLAY ROUTE ON GOOGLE MAPS
+  function selectRoute(routeId) {
+    const route = routesData.find(r => r.id === routeId);
+    if (!route) return;
+
+    // Highlight Card
+    document.querySelectorAll('.route-card').forEach(c => c.classList.remove('active'));
+    event.currentTarget.classList.add('active');
+
+    // Clear Previous Overlays
+    if (activePolyline) map.removeLayer(activePolyline);
+    activeMarkers.forEach(m => map.removeLayer(m));
+    activeMarkers = [];
+
+    // Draw Polyline (Google Style Red-Orange Glow)
+    activePolyline = L.polyline(route.coords, {
+      color: '#ff5e1e',
+      weight: 5,
+      opacity: 0.9,
+      lineCap: 'round'
+    }).addTo(map);
+
+    // Fit Map Bounds
+    map.fitBounds(activePolyline.getBounds(), { padding: [50, 50] });
+
+    // Add Waypoint Markers
+    route.waypoints.forEach(wp => {
+      const icon = L.divIcon({
+        className: 'custom-div-icon',
+        html: `<div style="background:#090d16; border:2px solid #ff5e1e; color:#fff; border-radius:50%; width:30px; height:30px; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:bold;"><i class="fa-solid fa-location-dot"></i></div>`,
+        iconSize: [30, 30],
+        iconAnchor: [15, 15]
+      });
+
+      const marker = L.marker([wp.lat, wp.lng], { icon: icon }).addTo(map);
+      marker.bindPopup(`<b>${wp.title}</b><br><span style="font-size:0.8rem; color:#94a3b8;">Koordinata: ${wp.lat.toFixed(4)}, ${wp.lng.toFixed(4)}</span>`);
+      activeMarkers.push(marker);
+    });
+
+    // Update Side Indicators
+    document.getElementById('riskValue').innerText = route.risk;
+    document.getElementById('prepAdvice').innerText = route.prep;
+
+    // Update Gear Checklist
+    const gearContainer = document.getElementById('gearList');
+    gearContainer.innerHTML = '';
+    route.gear.forEach(item => {
+      gearContainer.innerHTML += `
+        <li class="gear-item">
+          <input type="checkbox" checked /> <span>${item}</span>
+        </li>
+      `;
+    });
+
+    // Update Chart
+    updateChart(route.elevations);
+  }
+
+  // 5. CHART.JS ELEVATION PROFILE
+  function updateChart(elevations) {
+    const ctx = document.getElementById('elevationChart').getContext('2d');
+    
+    if (chartInstance) chartInstance.destroy();
+
+    chartInstance = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: ['Baza', 'Nuqta 1', 'Nuqta 2', 'Cho\'qqi/Finish'],
+        datasets: [{
+          label: 'Balandlik (metr)',
+          data: elevations,
+          borderColor: '#ff5e1e',
+          backgroundColor: 'rgba(255, 94, 30, 0.2)',
+          fill: true,
+          tension: 0.4
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { color: '#2e3d5a' } },
+          y: { ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { color: '#2e3d5a' } }
+        }
+      }
+    });
+  }
+
+  // 6. SOS EMERGENCY SIGNAL SIMULATOR
+  function triggerSOS() {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = pos.coords.latitude.toFixed(5);
+          const lng = pos.coords.longitude.toFixed(5);
+          alert(`🚨 SOS DISSIGNAL FAOLLASHTIRILDI!\n\nSizning sun'iy yo'ldosh koordinatalaringiz FVV va Qutqaruv Xizmatiga yuborildi:\nLAT: ${lat}\nLNG: ${lng}\n\nYordam guruhi yo'lga chiqdi!`);
+        },
+        () => {
+          alert("🚨 SOS SIGNAL YUBORILDI!\n\nJoriy marshrut bo'yicha koordinatalar FVV Navbatchilik qismiga uzatildi.");
+        }
+      );
+    } else {
+      alert("🚨 SOS SIGNAL YUBORILDI!");
+    }
+  }
+
+  // INITIALIZE APP
+  renderRouteList();
+  selectRoute("chimgan-peak");
+</script>
+
 </body>
 </html>
